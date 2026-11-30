@@ -51,7 +51,7 @@ nav button.on{background:var(--ink);color:#000;font-weight:600}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}
 .bar h3{margin:0;font-size:18px;flex:1 1 200px}
 footer{padding:30px max(4vw,14px);color:var(--mute);font-size:13px;text-align:center}
-@media(max-width:600px){.hero{min-height:220px;padding:18px}.hero h1{max-width:100%}.hero img{opacity:.25;width:50%}.card{flex-basis:130px}.tools{margin-left:0;width:100%}.tools input{flex:1}}
+@media(max-width:600px){.hero{min-height:220px;padding:18px}.hero h1{max-width:100%}.hero img{opacity:.25;width:50%}.card{flex-basis:130px}.tools{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tools input{grid-column:1/-1;width:100%}.tools select{padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 </style>
 </head>
@@ -66,6 +66,8 @@ footer{padding:30px max(4vw,14px);color:var(--mute);font-size:13px;text-align:ce
   </nav>
   <div class="tools">
     <input id="q" type="search" placeholder="Search channels…" aria-label="Search">
+    <select id="lang" aria-label="Language"><option value="">All languages</option></select>
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
     <select id="country" aria-label="Country"><option value="IN">🇮🇳 India</option></select>
   </div>
 </header>
@@ -103,9 +105,10 @@ const YT=[
  ["India Today","UCYPvAwZP8pZhSMW8qs7cVCw","English News"],
  ["Republic World","UCwqusr8YDwM-3mEYTDeJHzw","English News"],
  ["DD News","UCKwucPzHZ7zCUIf7If-Wo1g","Government"]
-].map(([name,id,group])=>({kind:"yt",id:"yt-"+id,ch:id,name,group,logo:""}));
+].map(([name,id,group])=>({kind:"yt",id:"yt-"+id,ch:id,name,group,logo:"",lang:group.startsWith("English")?"eng":"hin"}));
+const LANGS=[["hin","Hindi"],["eng","English"],["guj","Gujarati"],["mar","Marathi"],["ben","Bengali"],["tam","Tamil"],["tel","Telugu"],["kan","Kannada"],["mal","Malayalam"],["pan","Punjabi"],["urd","Urdu"],["ori","Odia"],["asm","Assamese"]];
 
-const S={view:"tv",cc:"IN",tv:[],radio:[],favs:[],loaded:{}};
+const S={view:"tv",cc:"IN",tv:[],radio:[],favs:[],loaded:{},lang:"",cat:"",langUrls:{}};
 try{S.favs=JSON.parse(localStorage.getItem("exatv-favs")||"[]")}catch(e){}
 const saveFavs=()=>{try{localStorage.setItem("exatv-favs",JSON.stringify(S.favs))}catch(e){}};
 const $=id=>document.getElementById(id);
@@ -139,7 +142,7 @@ async function loadRadio(cc){
   if(!r.ok)throw new Error("radio");
   const seen=new Set();
   S.radio=(await r.json()).filter(s=>(s.url_resolved||"").startsWith("https://")&&!seen.has(s.name.trim())&&seen.add(s.name.trim()))
-    .map(s=>({kind:"radio",id:"r-"+s.stationuuid,name:s.name.trim(),url:s.url_resolved,logo:s.favicon||"",group:(s.tags||"").split(",")[0]||s.language||"Radio"}));
+    .map(s=>({kind:"radio",id:"r-"+s.stationuuid,name:s.name.trim(),url:s.url_resolved,logo:s.favicon||"",group:(s.tags||"").split(",")[0]||s.language||"Radio",lang:(s.language||"").toLowerCase()}));
   S.loaded["radio"+cc]=1;
 }
 
@@ -159,28 +162,55 @@ function hero(it,label){
   return `<div class="hero">${it.logo?`<img src="${esc(it.logo)}" alt="" onerror="this.remove()">`:""}<div><span class="live">● ${esc(label)}</span><h1>${esc(it.name)}</h1><p>${esc(it.group)}</p><button class="btn" data-id="${esc(it.id)}">▶ Watch now</button></div></div>`;
 }
 
+async function loadLang(code){
+  if(!code||S.langUrls[code])return;
+  const r=await fetch(`https://iptv-org.github.io/iptv/languages/${code}.m3u`);
+  if(!r.ok)throw new Error("lang");
+  S.langUrls[code]=new Set(parseM3U(await r.text()).map(c=>c.url));
+}
+function langOk(i){
+  if(!S.lang)return true;
+  if(i.kind==="tv")return !!S.langUrls[S.lang]&&S.langUrls[S.lang].has(i.url);
+  if(i.kind==="yt")return i.lang===S.lang;
+  const n=(LANGS.find(l=>l[0]===S.lang)||[])[1]||"";
+  return (i.lang||"").includes(n.toLowerCase());
+}
+function setCats(list){
+  const g=[...new Set(list.map(i=>i.group))].sort((a,b)=>a.localeCompare(b));
+  if(S.cat&&!g.includes(S.cat))S.cat="";
+  $("cat").innerHTML='<option value="">All categories</option>'+g.map(x=>`<option value="${esc(x)}"${x===S.cat?" selected":""}>${esc(x)}</option>`).join("");
+}
+const filt=list=>{const l=list.filter(langOk);setCats(l);return l.filter(i=>!S.cat||i.group===S.cat)};
+const grid=(title,l)=>`<section class="row"><h2>${title} (${l.length})</h2><div class="grid">${l.map(card).join("")}</div></section>`;
+const NONE='<div class="msg">No channels match these filters.</div>';
+
 async function render(){
-  const m=$("main"),q=$("q").value.trim().toLowerCase();
+  const m=$("main"),q=$("q").value.trim().toLowerCase(),f=S.lang||S.cat;
   m.innerHTML='<div class="msg">Loading…</div>';
   try{
+    if(S.lang)await loadLang(S.lang);
     if(q){
       await Promise.allSettled([loadTV(S.cc),loadRadio(S.cc)]);
-      const res=[...S.tv,...S.radio,...YT].filter(i=>i.name.toLowerCase().includes(q));
-      m.innerHTML=res.length?`<section class="row"><h2>Results for “${esc(q)}” (${res.length})</h2><div class="grid">${res.map(card).join("")}</div></section>`:'<div class="msg">No channels found.</div>';
+      const res=filt([...S.tv,...S.radio,...YT]).filter(i=>i.name.toLowerCase().includes(q));
+      m.innerHTML=res.length?grid(`Results for “${esc(q)}”`,res):'<div class="msg">No channels found.</div>';
       return;
     }
     if(S.view==="tv"){
       await loadTV(S.cc);
-      const news=S.tv.filter(c=>c.group==="News"&&c.logo);
-      const h=news[Math.floor(Math.random()*news.length)]||S.tv[0];
-      m.innerHTML=S.tv.length?hero(h,"LIVE TV")+rows(S.tv):'<div class="msg">No channels for this country.</div>';
+      const l=filt(S.tv);
+      const news=l.filter(c=>c.group==="News"&&c.logo);
+      const h=news[Math.floor(Math.random()*news.length)]||l[0];
+      m.innerHTML=l.length?(f?"":hero(h,"LIVE TV"))+rows(l):(f?NONE:'<div class="msg">No channels for this country.</div>');
     }else if(S.view==="radio"){
       await loadRadio(S.cc);
-      m.innerHTML=S.radio.length?rows(S.radio):'<div class="msg">No radio stations for this country.</div>';
+      const l=filt(S.radio);
+      m.innerHTML=l.length?rows(l):(f?NONE:'<div class="msg">No radio stations for this country.</div>');
     }else if(S.view==="yt"){
-      m.innerHTML=hero(YT[0],"YOUTUBE LIVE")+rows(YT);
+      const l=filt(YT);
+      m.innerHTML=l.length?(f?"":hero(YT[0],"YOUTUBE LIVE"))+rows(l):NONE;
     }else{
-      m.innerHTML=S.favs.length?`<section class="row"><h2>My Favorites</h2><div class="grid">${S.favs.map(card).join("")}</div></section>`:'<div class="msg">No favorites yet. Open a channel and tap ♡ Favorite.</div>';
+      const l=filt(S.favs);
+      m.innerHTML=l.length?grid("My Favorites",l):(f?NONE:'<div class="msg">No favorites yet. Open a channel and tap ♡ Favorite.</div>');
     }
   }catch(e){m.innerHTML='<div class="msg">Could not load the list. Check your internet and try again.</div>'}
 }
@@ -211,7 +241,7 @@ function play(it){
 function favBtn(){$("pfav").textContent=S.favs.some(f=>f.id===curr.id)?"♥ Saved":"♡ Favorite"}
 $("pfav").onclick=()=>{
   const i=S.favs.findIndex(f=>f.id===curr.id);
-  if(i>=0)S.favs.splice(i,1);else{const{kind,id,name,url,logo,group,ch}=curr;S.favs.push({kind,id,name,url,logo,group,ch})}
+  if(i>=0)S.favs.splice(i,1);else{const{kind,id,name,url,logo,group,ch,lang}=curr;S.favs.push({kind,id,name,url,logo,group,ch,lang})}
   saveFavs();favBtn();if(S.view==="fav")render();
 };
 const close=()=>{stop();$("modal").classList.remove("open")};
@@ -222,6 +252,9 @@ $("main").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(
 $("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   S.view=b.dataset.v;$("q").value="";document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));render()};
 let t;$("q").oninput=()=>{clearTimeout(t);t=setTimeout(render,350)};
+$("lang").innerHTML+=LANGS.map(([c,n])=>`<option value="${c}">${n}</option>`).join("");
+$("lang").onchange=e=>{S.lang=e.target.value;render()};
+$("cat").onchange=e=>{S.cat=e.target.value;render()};
 $("country").onchange=e=>{S.cc=e.target.value;S.loaded={};render()};
 
 fetch("https://iptv-org.github.io/api/countries.json").then(r=>r.json()).then(list=>{

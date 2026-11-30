@@ -218,15 +218,15 @@ async function render(){
 let hls=null,curr=null;
 function stop(){if(hls){hls.destroy();hls=null}$("screen").innerHTML=""}
 function play(it){
+  if(it.kind==="yt"){
+    const u=`https://www.youtube.com/channel/${encodeURIComponent(it.ch)}/live`;
+    const w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u;
+    return;
+  }
   curr=it;stop();
   const sc=$("screen");$("ptitle").textContent=it.name;
-  $("pyt").style.display=it.kind==="yt"?"":"none";
-  if(it.kind==="yt"){
-    $("pyt").href=`https://www.youtube.com/channel/${encodeURIComponent(it.ch)}/live`;
-    const f=document.createElement("iframe");
-    f.src=`https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(it.ch)}&autoplay=1`;
-    f.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";f.allowFullscreen=true;sc.append(f);
-  }else{
+  $("pyt").style.display="none";
+  {
     const v=document.createElement("video");v.controls=true;v.autoplay=true;v.playsInline=true;sc.append(v);
     if(it.kind==="radio"&&it.logo){const i=document.createElement("img");i.src=it.logo;i.className="radio-art";i.onerror=()=>i.remove();sc.append(i)}
     const fail=()=>{const d=document.createElement("div");d.className="err";d.textContent="This stream is not available right now. Try another channel.";sc.append(d)};

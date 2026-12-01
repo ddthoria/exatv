@@ -47,7 +47,13 @@ nav button.on{background:var(--ink);color:#000;font-weight:600}
 .screen{position:relative;aspect-ratio:16/9;background:#000;display:grid;place-items:center}
 .screen video,.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .screen .err{position:absolute;color:var(--mute);padding:20px;text-align:center}
-.screen .radio-art{max-width:30%;max-height:50%;object-fit:contain;z-index:1;pointer-events:none}
+.screen.audio{aspect-ratio:auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:32px 18px 22px;background:radial-gradient(circle at 50% 0,#e5091440,transparent 60%),#0b0c10}
+.screen.audio .art{width:150px;height:150px;border-radius:20px;background:#252935;display:grid;place-items:center;overflow:hidden;box-shadow:0 12px 30px #000a}
+.screen.audio .art img{max-width:80%;max-height:80%;object-fit:contain}
+.screen.audio .art .ini{font-size:44px;font-weight:800;color:var(--acc2)}
+.screen.audio .onair{font-size:13px;color:var(--mute)}
+.screen.audio audio{width:100%;max-width:520px}
+.screen.audio .err{position:static;padding:0}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}
 .bar h3{margin:0;font-size:18px;flex:1 1 200px}
 footer{padding:30px max(4vw,14px);color:var(--mute);font-size:13px;text-align:center}
@@ -91,25 +97,62 @@ footer{padding:30px max(4vw,14px);color:var(--mute);font-size:13px;text-align:ce
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
 <script>
 {
-// India YouTube live channels (24x7 live streams)
+// YouTube live channels (24x7 live streams) – India + World
 const YT=[
- ["Aaj Tak","UCt4t-jeY85JegMlZ-E5UWtA","Hindi News"],
- ["ABP News","UCRWFSbif-RFENbBrSiez1DA","Hindi News"],
- ["India TV","UCttspZesZIDEwwpVIgoZtWQ","Hindi News"],
- ["Zee News","UCIvaYmXn910QMdemBG3v1pQ","Hindi News"],
- ["News18 India","UCPXTXMecYqnRKNdqdVOGSFg","Hindi News"],
- ["TV9 Bharatvarsh","UCOutOIcn_oho8pyVN3Ng-Pg","Hindi News"],
- ["Republic Bharat","UC7wXt18f2iA3EDXeqAVuKng","Hindi News"],
- ["NDTV India","UC9CYT9gSNLevX5ey2_6CK0Q","Hindi News"],
- ["NDTV 24x7","UCZFMm1mMw0F81Z37aaEzTUA","English News"],
- ["India Today","UCYPvAwZP8pZhSMW8qs7cVCw","English News"],
- ["Republic World","UCwqusr8YDwM-3mEYTDeJHzw","English News"],
- ["DD News","UCKwucPzHZ7zCUIf7If-Wo1g","Government"]
-].map(([name,id,group])=>({kind:"yt",id:"yt-"+id,ch:id,name,group,logo:"",lang:group.startsWith("English")?"eng":"hin"}));
+ ["Aaj Tak","UCt4t-jeY85JegMlZ-E5UWtA","Hindi News","hin"],
+ ["ABP News","UCRWFSbif-RFENbBrSiez1DA","Hindi News","hin"],
+ ["India TV","UCttspZesZIDEwwpVIgoZtWQ","Hindi News","hin"],
+ ["Zee News","UCIvaYmXn910QMdemBG3v1pQ","Hindi News","hin"],
+ ["News18 India","UCPXTXMecYqnRKNdqdVOGSFg","Hindi News","hin"],
+ ["TV9 Bharatvarsh","UCOutOIcn_oho8pyVN3Ng-Pg","Hindi News","hin"],
+ ["Republic Bharat","UC7wXt18f2iA3EDXeqAVuKng","Hindi News","hin"],
+ ["NDTV India","UC9CYT9gSNLevX5ey2_6CK0Q","Hindi News","hin"],
+ ["NDTV 24x7","UCZFMm1mMw0F81Z37aaEzTUA","English News","eng"],
+ ["India Today","UCYPvAwZP8pZhSMW8qs7cVCw","English News","eng"],
+ ["Republic World","UCwqusr8YDwM-3mEYTDeJHzw","English News","eng"],
+ ["WION","UC_gUM8rL-Lrg6O3adPW9K1g","English News","eng"],
+ ["DD News","UCKwucPzHZ7zCUIf7If-Wo1g","Government","hin"],
+ ["Al Jazeera English","UCNye-wNBqNL5ZzHSJj3l8Bg","World News","eng"],
+ ["DW News","UCknLrEdhRCp1aegoMqRaCZg","World News","eng"],
+ ["France 24 English","UCQfwfsi5VrQ8yKZ-UWmAEFg","World News","eng"],
+ ["Sky News","UCoMdktPbSTixAyNGwb-UYkQ","World News","eng"],
+ ["euronews","UCSrZ3UV4jOidv8ppoVuvW9Q","World News","eng"],
+ ["TRT World","UC7fWeaHhqgM4Ry-RMpM2YYw","World News","eng"],
+ ["CNA","UC83jt4dlz1Gjl58fzQrrKZg","World News","eng"],
+ ["NHK World-Japan","UCSPEjw8F2nQDtmUKPFNF7_A","World News","eng"],
+ ["CGTN","UCgrNz-aDmcr2uuto8_DL2jg","World News","eng"],
+ ["Africanews","UC1_E8NeF5QHY2dtdLRBCCLA","World News","eng"],
+ ["ABC News (US)","UCBi2mrWuNuyYy4gbM6fU18Q","World News","eng"],
+ ["NBC News","UCeY0bbntWzzVIaj2z3QigXg","World News","eng"],
+ ["CBS News","UC8p1vwvWtl6T73JiExfWs1g","World News","eng"],
+ ["LiveNOW from FOX","UCJg9wBPyKMNA5sRDnvzmkdg","World News","eng"],
+ ["GB News","UC0vn8ISa4LKMunLbzaXLnOQ","World News","eng"],
+ ["France 24 Français","UCCCPCZNChQdGa9EkATeye4g","World News","fra"],
+ ["Al Jazeera Arabic","UCfiwzLy-8yKzIbsmZTzxDgw","World News","ara"],
+ ["Bloomberg Television","UCIALMKvObZNtJ6AmdCLP7Lg","Business News","eng"],
+ ["NASA","UCLA_DiR1FfKNvjuUpBHmylQ","Science & Space","eng"]
+].map(([name,id,group,lang])=>({kind:"yt",id:"yt-"+id,ch:id,name,group,logo:"",lang}));
 const LANGS=[["hin","Hindi"],["eng","English"],["guj","Gujarati"],["mar","Marathi"],["ben","Bengali"],["tam","Tamil"],["tel","Telugu"],["kan","Kannada"],["mal","Malayalam"],["pan","Punjabi"],["urd","Urdu"],["ori","Odia"],["asm","Assamese"]];
 
 const S={view:"tv",cc:"IN",tv:[],radio:[],favs:[],loaded:{},lang:"",cat:"",langUrls:{}};
 try{S.favs=JSON.parse(localStorage.getItem("exatv-favs")||"[]")}catch(e){}
+S.recent=[];try{S.recent=JSON.parse(localStorage.getItem("exatv-recent")||"[]")}catch(e){}
+const pick=({kind,id,name,url,logo,group,ch,lang})=>({kind,id,name,url,logo,group,ch,lang});
+function addRecent(it){
+  S.recent=[pick(it),...S.recent.filter(r=>r.id!==it.id)].slice(0,40);
+  try{localStorage.setItem("exatv-recent",JSON.stringify(S.recent))}catch(e){}
+}
+const CONT={tv:"Continue Watching",radio:"Continue Listening",yt:"Continue Watching"};
+function contRow(kind){
+  const l=S.recent.filter(r=>r.kind===kind).slice(0,12);
+  return l.length?`<section class="row" id="cont"><h2>${CONT[kind]}</h2><div class="strip">${l.map(card).join("")}</div></section>`:"";
+}
+function refreshCont(){
+  if($("q").value.trim()||S.lang||S.cat||!CONT[S.view])return;
+  const html=contRow(S.view),el=$("cont");
+  if(el)el.outerHTML=html;
+  else if(html){const hr=document.querySelector("#main .hero");hr?hr.insertAdjacentHTML("afterend",html):$("main").insertAdjacentHTML("afterbegin",html)}
+}
 const saveFavs=()=>{try{localStorage.setItem("exatv-favs",JSON.stringify(S.favs))}catch(e){}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -200,14 +243,14 @@ async function render(){
       const l=filt(S.tv);
       const news=l.filter(c=>c.group==="News"&&c.logo);
       const h=news[Math.floor(Math.random()*news.length)]||l[0];
-      m.innerHTML=l.length?(f?"":hero(h,"LIVE TV"))+rows(l):(f?NONE:'<div class="msg">No channels for this country.</div>');
+      m.innerHTML=l.length?(f?"":hero(h,"LIVE TV")+contRow("tv"))+rows(l):(f?NONE:'<div class="msg">No channels for this country.</div>');
     }else if(S.view==="radio"){
       await loadRadio(S.cc);
       const l=filt(S.radio);
-      m.innerHTML=l.length?rows(l):(f?NONE:'<div class="msg">No radio stations for this country.</div>');
+      m.innerHTML=l.length?(f?"":contRow("radio"))+rows(l):(f?NONE:'<div class="msg">No radio stations for this country.</div>');
     }else if(S.view==="yt"){
       const l=filt(YT);
-      m.innerHTML=l.length?(f?"":hero(YT[0],"YOUTUBE LIVE"))+rows(l):NONE;
+      m.innerHTML=l.length?(f?"":hero(YT[0],"YOUTUBE LIVE")+contRow("yt"))+rows(l):NONE;
     }else{
       const l=filt(S.favs);
       m.innerHTML=l.length?grid("My Favorites",l):(f?NONE:'<div class="msg">No favorites yet. Open a channel and tap ♡ Favorite.</div>');
@@ -220,15 +263,23 @@ function stop(){if(hls){hls.destroy();hls=null}$("screen").innerHTML=""}
 function play(it){
   if(it.kind==="yt"){
     const u=`https://www.youtube.com/channel/${encodeURIComponent(it.ch)}/live`;
+    addRecent(it);refreshCont();
     const w=window.open(u,"_blank");if(w)w.opener=null;else location.href=u;
     return;
   }
-  curr=it;stop();
-  const sc=$("screen");$("ptitle").textContent=it.name;
+  curr=it;stop();addRecent(it);refreshCont();
+  const radio=it.kind==="radio";
+  const sc=$("screen");sc.className="screen"+(radio?" audio":"");$("ptitle").textContent=it.name;
   $("pyt").style.display="none";
   {
-    const v=document.createElement("video");v.controls=true;v.autoplay=true;v.playsInline=true;sc.append(v);
-    if(it.kind==="radio"&&it.logo){const i=document.createElement("img");i.src=it.logo;i.className="radio-art";i.onerror=()=>i.remove();sc.append(i)}
+    if(radio){
+      const art=document.createElement("div");art.className="art";
+      const ini=()=>{const s=document.createElement("span");s.className="ini";s.textContent=(it.name||"?").replace(/[^\p{L}\p{N} ]/gu,"").split(" ").map(w=>w[0]).join("").slice(0,3).toUpperCase();art.replaceChildren(s)};
+      if(it.logo){const i=document.createElement("img");i.src=it.logo;i.alt="";i.onerror=ini;art.append(i)}else ini();
+      const on=document.createElement("div");on.className="onair";on.textContent="● On air · "+(it.group||"Radio");
+      sc.append(art,on);
+    }
+    const v=document.createElement(radio?"audio":"video");v.controls=true;v.autoplay=true;if(!radio)v.playsInline=true;sc.append(v);
     const fail=()=>{const d=document.createElement("div");d.className="err";d.textContent="This stream is not available right now. Try another channel.";sc.append(d)};
     v.onerror=fail;
     if(/\.m3u8/i.test(it.url)&&!v.canPlayType("application/vnd.apple.mpegurl")&&window.Hls&&Hls.isSupported()){
@@ -241,7 +292,7 @@ function play(it){
 function favBtn(){$("pfav").textContent=S.favs.some(f=>f.id===curr.id)?"♥ Saved":"♡ Favorite"}
 $("pfav").onclick=()=>{
   const i=S.favs.findIndex(f=>f.id===curr.id);
-  if(i>=0)S.favs.splice(i,1);else{const{kind,id,name,url,logo,group,ch,lang}=curr;S.favs.push({kind,id,name,url,logo,group,ch,lang})}
+  if(i>=0)S.favs.splice(i,1);else{S.favs.push(pick(curr))}
   saveFavs();favBtn();if(S.view==="fav")render();
 };
 const close=()=>{stop();$("modal").classList.remove("open")};

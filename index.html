@@ -143,7 +143,7 @@ const flagOf=c=>String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
 function fillCountries(){
   let dn=null;try{dn=new Intl.DisplayNames(["en"],{type:"region"})}catch(e){}
   const list=CODES.map(c=>{let n=c;try{n=(dn&&dn.of(c))||c}catch(e){}return{code:c,name:n}}).sort((a,b)=>a.name.localeCompare(b.name));
-  $("country").innerHTML=list.map(c=>`<option value="${c.code}"${c.code===S.cc?" selected":""}>${flagOf(c.code)} ${esc(c.name)}</option>`).join("");
+  $("country").innerHTML='<option value="ALL">🌍 All countries</option>'+list.map(c=>`<option value="${c.code}"${c.code===S.cc?" selected":""}>${flagOf(c.code)} ${esc(c.name)}</option>`).join("");
 }
 const S={view:"tv",cc:"IN",tv:[],radio:[],favs:[],loaded:{},lang:"",cat:"",langUrls:{}};
 try{S.favs=JSON.parse(localStorage.getItem("exatv-favs")||"[]")}catch(e){}
@@ -183,17 +183,18 @@ function parseM3U(txt){
 
 async function loadTV(cc){
   if(S.loaded["tv"+cc])return;
-  const r=await fetch(`https://iptv-org.github.io/iptv/countries/${cc.toLowerCase()}.m3u`);
+  const r=await fetch(cc==="ALL"?"https://iptv-org.github.io/iptv/index.m3u":`https://iptv-org.github.io/iptv/countries/${cc.toLowerCase()}.m3u`);
   if(r.status===404){S.tv=[];S.loaded["tv"+cc]=1;return}
   if(!r.ok)throw new Error("tv");
   const seen=new Set();
-  S.tv=parseM3U(await r.text()).filter(c=>c.url.startsWith("https://")&&!seen.has(c.name)&&seen.add(c.name))
-    .map((c,i)=>({...c,kind:"tv",id:"tv-"+cc+"-"+c.name}));
+  const all_=cc==="ALL",key=c=>all_?c.url:c.name;
+  S.tv=parseM3U(await r.text()).filter(c=>c.url.startsWith("https://")&&!seen.has(key(c))&&seen.add(key(c)))
+    .map((c,i)=>({...c,kind:"tv",id:all_?"tv-"+c.url:"tv-"+cc+"-"+c.name}));
   S.loaded["tv"+cc]=1;
 }
 async function loadRadio(cc){
   if(S.loaded["radio"+cc])return;
-  const r=await fetch(`https://de1.api.radio-browser.info/json/stations/search?countrycode=${cc}&hidebroken=true&order=clickcount&reverse=true&limit=200`);
+  const r=await fetch(`https://de1.api.radio-browser.info/json/stations/search?${cc==="ALL"?"":"countrycode="+cc+"&"}hidebroken=true&order=clickcount&reverse=true&limit=${cc==="ALL"?500:200}`);
   if(!r.ok)throw new Error("radio");
   const seen=new Set();
   S.radio=(await r.json()).filter(s=>(s.url_resolved||"").startsWith("https://")&&!seen.has(s.name.trim())&&seen.add(s.name.trim()))
@@ -210,7 +211,7 @@ function card(it){
 function rows(list){
   const g={};list.forEach(i=>(g[i.group]=g[i.group]||[]).push(i));
   return Object.entries(g).sort((a,b)=>b[1].length-a[1].length)
-    .map(([n,l])=>`<section class="row"><h2>${esc(n)} <small style="color:var(--mute);font-weight:400">${l.length}</small></h2><div class="strip">${l.map(card).join("")}</div></section>`).join("");
+    .map(([n,l])=>`<section class="row"><h2>${esc(n)} <small style="color:var(--mute);font-weight:400">${l.length}</small></h2><div class="strip">${l.slice(0,120).map(card).join("")}</div></section>`).join("");
 }
 function hero(it,label){
   if(!it)return "";all.set(it.id,it);
@@ -236,7 +237,7 @@ function setCats(list){
   $("cat").innerHTML='<option value="">All categories</option>'+g.map(x=>`<option value="${esc(x)}"${x===S.cat?" selected":""}>${esc(x)}</option>`).join("");
 }
 const filt=list=>{const l=list.filter(langOk);setCats(l);return l.filter(i=>!S.cat||i.group===S.cat)};
-const grid=(title,l)=>`<section class="row"><h2>${title} (${l.length})</h2><div class="grid">${l.map(card).join("")}</div></section>`;
+const grid=(title,l)=>`<section class="row"><h2>${title} (${l.length})</h2><div class="grid">${l.slice(0,300).map(card).join("")}</div></section>`;
 const NONE='<div class="msg">No channels match these filters.</div>';
 
 async function render(){

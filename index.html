@@ -31,7 +31,14 @@ nav button.on{background:var(--ink);color:#000;font-weight:600}
 .btn{background:var(--ink);color:#000;border:0;border-radius:10px;padding:12px 22px;font-weight:600;cursor:pointer;min-height:44px}
 .btn.ghost{background:#ffffff22;color:var(--ink)}
 .row{padding:10px max(4vw,14px)}
-.row h2{font-size:20px;margin:6px 0 10px}
+.row h2{font-size:20px;margin:6px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.seeall{flex:none;background:var(--panel);border:1px solid #2a2e3a;border-radius:999px;padding:6px 14px;min-height:36px;cursor:pointer;font-size:14px;font-weight:600;color:var(--ink)}
+.seeall:hover{background:#252935}
+.catpage{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;display:none}
+.catpage.open{display:block}
+.cathead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:12px max(4vw,14px);background:var(--bg);border-bottom:1px solid #2a2e3a}
+.cathead h2{margin:0;font-size:22px;flex:1}
+.cathead small{color:var(--mute);font-weight:400;font-size:15px}
 .strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .card{flex:0 0 160px;scroll-snap-align:start;background:var(--card);border:0;border-radius:12px;padding:0;cursor:pointer;text-align:left;overflow:hidden;transition:transform .2s}
@@ -83,6 +90,8 @@ footer{padding:30px max(4vw,14px);color:var(--mute);font-size:13px;text-align:ce
 </header>
 
 <main id="main"><div class="msg">Loading…</div></main>
+
+<div class="catpage" id="catpage" role="dialog" aria-modal="true"></div>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true">
   <div class="box">
@@ -208,9 +217,10 @@ function card(it){
   return `<button class="card" data-id="${esc(it.id)}"><div class="thumb">${img}${it.kind!=="radio"?'<span class="badge">LIVE</span>':""}</div><div class="t">${esc(it.name)}</div><div class="s">${esc(it.group)}</div></button>`;
 }
 function rows(list){
+  S.rowsList=list;
   const g={};list.forEach(i=>(g[i.group]=g[i.group]||[]).push(i));
   return Object.entries(g).sort((a,b)=>b[1].length-a[1].length)
-    .map(([n,l])=>`<section class="row"><h2>${esc(n)} <small style="color:var(--mute);font-weight:400">${l.length}</small></h2><div class="strip">${l.map(card).join("")}</div></section>`).join("");
+    .map(([n,l])=>`<section class="row"><h2><span>${esc(n)} <small style="color:var(--mute);font-weight:400">${l.length}</small></span><button class="seeall" data-see="${esc(n)}">See all ›</button></h2><div class="strip">${l.map(card).join("")}</div></section>`).join("");
 }
 function hero(it,label){
   if(!it)return "";all.set(it.id,it);
@@ -270,6 +280,17 @@ async function render(){
   }catch(e){m.innerHTML='<div class="msg">Could not load the list. Check your internet and try again.</div>'}
 }
 
+function openCat(name,push){
+  const items=(S.rowsList||[]).filter(i=>i.group===name);
+  const pg=$("catpage");
+  pg.innerHTML=`<div class="cathead"><button class="btn ghost" id="catback">‹ Back</button><h2>${esc(name)} <small>${items.length}</small></h2></div><section class="row"><div class="grid">${items.map(card).join("")}</div></section>`;
+  pg.scrollTop=0;pg.classList.add("open");document.body.style.overflow="hidden";
+  $("catback").onclick=()=>history.back();
+  if(push)history.pushState({cat:name},"");
+}
+function closeCat(){$("catpage").classList.remove("open");document.body.style.overflow=""}
+window.addEventListener("popstate",closeCat);
+$("catpage").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b&&all.has(b.dataset.id))play(all.get(b.dataset.id))});
 let hls=null,curr=null;
 function stop(){if(hls){hls.destroy();hls=null}$("screen").innerHTML=""}
 function play(it){
@@ -310,8 +331,9 @@ $("pfav").onclick=()=>{
 const close=()=>{stop();$("modal").classList.remove("open")};
 $("pclose").onclick=close;
 $("modal").onclick=e=>{if(e.target.id==="modal")close()};
-document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
-$("main").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b&&all.has(b.dataset.id))play(all.get(b.dataset.id))});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("modal").classList.contains("open"))close();else if($("catpage").classList.contains("open"))history.back()});
+$("main").addEventListener("click",e=>{const s=e.target.closest("[data-see]");if(s){openCat(s.dataset.see,true);return}
+  const b=e.target.closest("[data-id]");if(b&&all.has(b.dataset.id))play(all.get(b.dataset.id))});
 $("nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   S.view=b.dataset.v;$("q").value="";document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));render()};
 let t;$("q").oninput=()=>{clearTimeout(t);t=setTimeout(render,350)};
